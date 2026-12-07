@@ -68,6 +68,7 @@ SELECTORS = {
                 "gitlab_token",
                 "slack_token",
                 "stripe_key",
+                "shopify_token",
                 "openai_key",
                 "private_key",
                 "connection_string",

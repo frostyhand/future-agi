@@ -20,6 +20,10 @@ func TestCurrentTokenFormatsMatchCompleteValue(t *testing.T) {
 		{"github_user", "github_token", "ghu_" + strings.Repeat("Synthetic9", 4)},
 		{"legacy_openai", "openai_key", "sk-" + strings.Repeat("Synthetic9", 4)},
 		{"legacy_github", "github_token", "ghp_" + strings.Repeat("Synthetic9", 4)},
+		{"stripe_restricted", "stripe_key", "rk_live_" + strings.Repeat("Synthetic9", 3)},
+		{"stripe_webhook", "stripe_key", "whsec_" + strings.Repeat("Synthetic9", 4)},
+		{"shopify_admin", "shopify_token", "shpat_" + strings.Repeat("0a1b2c3d", 4)},
+		{"shopify_shared_secret", "shopify_token", "shpss_" + strings.Repeat("0a1b2c3d", 4)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := New(map[string]interface{}{"types": []interface{}{tc.kind}})

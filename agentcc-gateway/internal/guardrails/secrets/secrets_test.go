@@ -72,6 +72,50 @@ func TestDetect_StripeKey(t *testing.T) {
 	}
 }
 
+func TestDetect_StripeRestrictedKeyAndWebhookSecret(t *testing.T) {
+	g := New(map[string]interface{}{"types": []interface{}{"stripe_key"}})
+	for _, text := range []string{
+		"STRIPE_KEY=rk_live_" + strings.Repeat("Synthetic9", 3),
+		"rk_test_" + strings.Repeat("Synthetic9", 3),
+		"STRIPE_WEBHOOK_SECRET=whsec_" + strings.Repeat("Synthetic9", 4),
+	} {
+		r := g.Check(context.Background(), makeInput(text))
+		if r.Pass {
+			t.Errorf("expected Stripe key detection for %q", text)
+			continue
+		}
+		assertSecretType(t, r, "stripe_key")
+	}
+}
+
+func TestDetect_ShopifyToken(t *testing.T) {
+	g := New(map[string]interface{}{"types": []interface{}{"shopify_token"}})
+	hex := strings.Repeat("0a1b2c3d", 4)
+	for _, prefix := range []string{"shpat_", "shpca_", "shppa_", "shpss_"} {
+		r := g.Check(context.Background(), makeInput("X-Shopify-Access-Token: "+prefix+hex))
+		if r.Pass {
+			t.Errorf("expected Shopify token detection for %s", prefix)
+			continue
+		}
+		assertSecretType(t, r, "shopify_token")
+	}
+}
+
+func TestShopifyTokenIgnoresLookAlikes(t *testing.T) {
+	g := New(map[string]interface{}{"types": []interface{}{"shopify_token"}})
+	for _, text := range []string{
+		"Shopify admin tokens start with shpat_ and are 38 characters long.",
+		"shpat_" + strings.Repeat("a", 31),
+		"shpat_" + strings.Repeat("g", 32),
+		"shpxx_" + strings.Repeat("a", 32),
+		"notshpat_" + strings.Repeat("a", 32),
+	} {
+		if r := g.Check(context.Background(), makeInput(text)); !r.Pass {
+			t.Errorf("look-alike detected as Shopify token: %q", text)
+		}
+	}
+}
+
 func TestDetect_OpenAIKey(t *testing.T) {
 	g := New(map[string]interface{}{"types": []interface{}{"openai_key"}})
 	r := g.Check(context.Background(), makeInput("Use sk-abcdefghijklmnopqrstuvwxyz for auth"))

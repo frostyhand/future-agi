@@ -74,7 +74,7 @@ func selectorFamilies() []selectorFamily {
 		{"secrets", "types", "private_key", func(c map[string]interface{}) guardrails.Guardrail { return secrets.New(c) }, map[string]string{
 			"aws_access_key": "AKIA1234567890ABCDEF", "aws_secret_key": "secret_key=" + strings.Repeat("a", 40),
 			"github_token": "ghp_" + strings.Repeat("a", 36), "gitlab_token": "glpat-" + strings.Repeat("a", 20),
-			"slack_token": "xoxb-fixture", "stripe_key": "sk_test_" + strings.Repeat("a", 20),
+			"slack_token": "xoxb-fixture", "stripe_key": "sk_test_" + strings.Repeat("a", 20), "shopify_token": "shpat_" + strings.Repeat("a", 32),
 			"openai_key": "sk-" + strings.Repeat("a", 20), "private_key": "-----BEGIN PRIVATE KEY-----",
 			"connection_string": "postgres://example:fixture@example.test", "jwt": "eyJ" + strings.Repeat("a", 10) + "." + strings.Repeat("b", 10) + "." + strings.Repeat("c", 10),
 			"password_assign": "password=fixture_only",

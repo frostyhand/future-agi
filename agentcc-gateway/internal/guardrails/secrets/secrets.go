@@ -193,7 +193,10 @@ func defaultPatterns() map[string]string {
 		"github_token":   `\b(?:gh[psoartu]_|github_pat_)[A-Za-z0-9_]{36,}\b`,
 		"gitlab_token":   `\bglpat\-[A-Za-z0-9\-]{20,}\b`,
 		"slack_token":    `\bxox[bpsar]\-[A-Za-z0-9\-]+\b`,
-		"stripe_key":     `\b[sp]k_(?:live|test)_[A-Za-z0-9]{20,}\b`,
+		// Secret, publishable and restricted API keys, plus webhook signing secrets.
+		"stripe_key": `\b(?:[spr]k_(?:live|test)_[A-Za-z0-9]{20,}|whsec_[A-Za-z0-9]{32,})\b`,
+		// Admin API, custom app and legacy private app access tokens, and app shared secrets.
+		"shopify_token": `\bshp(?:at|ca|pa|ss)_[a-fA-F0-9]{32}\b`,
 		// Modern keys use a URL-safe alphabet; a trailing word boundary would
 		// truncate a valid '-' suffix and leave part of the credential unmatched.
 		"openai_key":        `\bsk-(?:(?:proj-|svcacct-)[A-Za-z0-9_-]{20,}|[A-Za-z0-9]{20,}\b)`,
