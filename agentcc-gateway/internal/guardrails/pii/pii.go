@@ -39,6 +39,36 @@ type Detection struct {
 type entityDetector struct {
 	entityType string
 	pattern    *regexp.Regexp
+	// valid, when set, drops regex matches that fail a structural check.
+	valid func(string) bool
+}
+
+// matchValidators holds post-match checks for entity types whose regex alone
+// cannot tell a real value from a look-alike.
+var matchValidators = map[string]func(string) bool{
+	"credit_card": luhnValid,
+}
+
+// luhnValid reports whether the digits in s pass the Luhn checksum, as the
+// tracer's PII scrubber already requires for card numbers.
+func luhnValid(s string) bool {
+	sum, n := 0, 0
+	for i := len(s) - 1; i >= 0; i-- {
+		c := s[i]
+		if c < '0' || c > '9' {
+			continue
+		}
+		d := int(c - '0')
+		if n%2 == 1 {
+			d *= 2
+			if d > 9 {
+				d -= 9
+			}
+		}
+		sum += d
+		n++
+	}
+	return n > 0 && sum%10 == 0
 }
 
 // PIIGuardrail detects and optionally remediates PII in messages.
@@ -187,6 +217,9 @@ func (g *PIIGuardrail) detect(text string) []Detection {
 	for _, d := range g.detectors {
 		matches := d.pattern.FindAllStringIndex(text, -1)
 		for _, m := range matches {
+			if d.valid != nil && !d.valid(text[m[0]:m[1]]) {
+				continue
+			}
 			detections = append(detections, Detection{
 				EntityType: d.entityType,
 				Value:      text[m[0]:m[1]],
@@ -306,6 +339,7 @@ func buildDetectors(enabled map[string]bool) []entityDetector {
 		detectors = append(detectors, entityDetector{
 			entityType: entityType,
 			pattern:    regexp.MustCompile(pattern),
+			valid:      matchValidators[entityType],
 		})
 	}
 	// Sort for deterministic order.
@@ -327,9 +361,10 @@ func defaultPatterns() map[string]string {
 		// SSN: 123-45-6789 or 123 45 6789 (RE2 compatible — excludes 000/666/9xx).
 		"ssn": `\b(?:00[1-9]|0[1-9]\d|[1-5]\d{2}|6[0-5]\d|66[0-5]|66[7-9]|6[7-9]\d|[7-8]\d{2})[\-\s]\d{2}[\-\s]\d{4}\b`,
 
-		// Credit card: Visa (4xxx), MC (51-55xx), Amex (34xx/37xx), Discover (6011/65xx).
-		// Handles both 4-4-4-4 grouping and Amex 4-6-5 grouping.
-		"credit_card": `\b(?:4\d{3}|5[1-5]\d{2}|6(?:011|5\d{2}))[\s\-]?\d{4}[\s\-]?\d{4}[\s\-]?\d{4}\b|\b3[47]\d{2}[\s\-]?\d{6}[\s\-]?\d{5}\b`,
+		// Credit card: Visa (4xxx), MC (51-55xx and 2221-2720), Amex (34xx/37xx),
+		// Discover (6011, 622x, 644-649x, 65xx). Handles both 4-4-4-4 grouping and
+		// Amex 4-6-5 grouping. Matches must also pass Luhn (see matchValidators).
+		"credit_card": `\b(?:4\d{3}|5[1-5]\d{2}|2(?:22[1-9]|2[3-9]\d|[3-6]\d{2}|7[01]\d|720)|6(?:011|22\d|4[4-9]\d|5\d{2}))[\s\-]?\d{4}[\s\-]?\d{4}[\s\-]?\d{4}\b|\b3[47]\d{2}[\s\-]?\d{6}[\s\-]?\d{5}\b`,
 
 		// IPv4 address.
 		"ipv4": `\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b`,

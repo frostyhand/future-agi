@@ -91,14 +91,69 @@ func TestDetect_SSN_Invalid(t *testing.T) {
 func TestDetect_CreditCard(t *testing.T) {
 	tests := []string{
 		"Visa: 4111-1111-1111-1111",
-		"MC: 5100 1234 5678 9012",
+		"MC: 5100 1234 5678 9013",
 		"Amex: 3782 822463 10005",
+		"MC 2-series: 2223 0031 2200 3222",
+		"MC 2-series top: 2720-1234-5678-9010",
+		"Discover: 6011111111111117",
+		"Discover 644: 6445 6445 6445 6445",
+		"Discover 65: 6500 1234 5678 9017",
 	}
 	g := New(map[string]interface{}{"entities": []interface{}{"credit_card"}})
 	for _, text := range tests {
 		r := g.Check(context.Background(), makeInput(text))
 		if r.Pass {
 			t.Errorf("expected credit card detection for %q", text)
+		}
+	}
+}
+
+func TestDetect_CreditCard_FailsLuhn(t *testing.T) {
+	tests := []string{
+		"Order 4111 1111 1111 1112 shipped",
+		"MC: 5100 1234 5678 9012",
+		"Ref 2223-0031-2200-3223",
+		"Amex: 3782 822463 10006",
+	}
+	g := New(map[string]interface{}{"entities": []interface{}{"credit_card"}})
+	for _, text := range tests {
+		r := g.Check(context.Background(), makeInput(text))
+		if !r.Pass {
+			t.Errorf("expected no credit card detection for Luhn-invalid %q", text)
+		}
+	}
+}
+
+func TestDetect_CreditCard_OnlyValidMatchesCounted(t *testing.T) {
+	g := New(map[string]interface{}{"entities": []interface{}{"credit_card"}, "remediation": "redact"})
+	input := makeInput("ref 4111 1111 1111 1112, card 5555 5555 5555 4444")
+	r := g.Check(context.Background(), input)
+	if r.Pass {
+		t.Fatal("expected credit card detection")
+	}
+	if got := r.Details["entities_found"]; got != 1 {
+		t.Fatalf("entities_found = %v, want 1", got)
+	}
+	var content string
+	if err := json.Unmarshal(input.Request.Messages[0].Content, &content); err != nil {
+		t.Fatal(err)
+	}
+	if want := "ref 4111 1111 1111 1112, card [REDACTED:credit_card]"; content != want {
+		t.Fatalf("content = %q, want %q", content, want)
+	}
+}
+
+func TestLuhnValid(t *testing.T) {
+	for s, want := range map[string]bool{
+		"4111111111111111":    true,
+		"4111-1111-1111-1111": true,
+		"378282246310005":     true,
+		"4111111111111112":    false,
+		"":                    false,
+		"0":                   true,
+	} {
+		if got := luhnValid(s); got != want {
+			t.Errorf("luhnValid(%q) = %v, want %v", s, got, want)
 		}
 	}
 }
